@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+format os2 dll
+name I2CSEN.SYS
+option quiet,map=I2CSEN.map,verbose,caseexact,eliminate,nodefaultlibs
+option description '@#I2CSEN:0.1.0#@##1## 14 Dec 2026 12:00:00     ARCAOS-DEV::en:US:0:::@@I2CSEN$ physical window driver for the I2C sensors of the Lenovo Miix 510'
+segment class 'CODE' iopl
+file mm_hdr.obj
+file mm_lib.obj
+file i2csen.obj
+file mm_end.obj
