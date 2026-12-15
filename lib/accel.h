@@ -26,6 +26,7 @@ int  accel_read(int *x, int *y, int *z);    /* 0 = ok */
 int  accel_orientation(void);               /* ACCEL_ROT_* , or < 0 on error; call it every 100-500 ms */
 const char *accel_last_error(void);
 unsigned long accel_retries(void);                         /* diagnosis: reads that had to be repeated since open */
+const char *accel_last_diag(void);                         /* diagnosis: controller state at the last failed read */
 int accel_last_retry(unsigned long *status, unsigned long *rxflr);   /* code of the last repeated read (-1 disable, -2 abort, -3 no data) */
 
 #endif

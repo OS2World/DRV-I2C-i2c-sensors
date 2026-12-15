@@ -18,13 +18,16 @@
 #define SEN_FN_INFO   1          /* val = SEN_MAGIC, off = SEN_VERSION, win = number of windows */
 #define SEN_FN_RD32   2          /* in: win, off      out: val */
 #define SEN_FN_WR32   3          /* in: win, off, val */
+#define SEN_FN_WRCMDS 4          /* (version 0x0101+)  in: parameter off = n (1..16); the DATA packet = n ULONGs: command words for IC_DATA_CMD of
+                                    I2C0, written one after the other with interrupts off and no read-back, so a transfer's commands reach the
+                                    controller without gaps (it ends a transfer when its command queue runs empty) */
 
 #define SEN_NWIN      2
 #define SEN_WIN_ECAM0 0
 #define SEN_WIN_I2C0  1
 
 #define SEN_MAGIC     0x314E4553UL      /* "SEN1" */
-#define SEN_VERSION   0x0100
+#define SEN_VERSION   0x0101
 
 #pragma pack(push, 1)
 typedef struct {

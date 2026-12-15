@@ -80,6 +80,12 @@ static USHORT sen_ioctl(RP_GENIOCTL FAR *rp)
          return STERR | ERROR_I24_GEN_FAILURE;
       mm_wr32(g_sel[w], o, q->val);
       return 0;
+   case SEN_FN_WRCMDS:                          /* off = number of command words (1..16); data packet = the words */
+      if (!g_ready || o < 1 || o > 16 || rp->DataLen < (USHORT)(o * 4) ||
+          mm_dh_verify(SELECTOROF(rp->DataPacket), (USHORT)(o * 4), OFFSETOF(rp->DataPacket), VERIFY_READWRITE))
+         return STERR | ERROR_I24_GEN_FAILURE;
+      mm_push_cmds(g_sel[SEN_WIN_I2C0], (ULONG FAR *)rp->DataPacket, o);
+      return 0;
    }
    return STERR | ERROR_I24_BAD_COMMAND;
 }

@@ -1,4 +1,4 @@
-# DRV-I2C-i2c-sensors 0.1.0 - sensors of the Lenovo Miix 510-12ISK on ArcaOS
+# DRV-I2C-i2c-sensors 0.1.1 - sensors of the Lenovo Miix 510-12ISK on ArcaOS
 
 An ArcaOS driver and a ring-3 library for the I2C **sensors** of the Lenovo Miix 510-12ISK, starting with the accelerometer for
 **screen rotation**.  License GPL-2.0-only.  Source code is included in `src\`.
@@ -54,8 +54,14 @@ here.
 
 * On I2C controllers the firmware does not use (I2C0, I2C2, I2C3) `IC_SDA_HOLD` (0x7C) is 1 and every transfer fails with "arbitration
   lost" (TX_ABRT 0x1000); `accel.c` sets 0x1E and the 400 kHz counts 0x80 / 0xA0.
-* About 2 % of the 6-byte burst reads return only 5 bytes; `accel_read` repeats the read once after re-initialising the controller
-  (`accel_retries()` counts them).  Do not use `DosSleep(1)` as a poll delay: it sleeps a whole 32 ms timer tick.
+* **The controller ends a transfer when its command queue runs empty**, so all the commands of one read must reach it without gaps.
+  Pushing them one slow driver call at a time cut about 0.5 % of the 6-byte reads short on an idle machine and nearly every read while the
+  machine was busy (camera streaming).  `I2CSEN.SYS` 0x0101 therefore has `SEN_FN_WRCMDS`: one call that writes all commands with interrupts
+  off (`mm_push_cmds` in `mm_lib.asm`, no read-back: reading `IC_DATA_CMD` would remove a received byte); the library uses it
+  automatically.  With an older driver the library falls back to one call per command at time-critical priority, which helps a lot but
+  cannot stop an interrupt.  `accel_read` repeats a cut read once after re-initialising the controller (`accel_retries()` counts them,
+  `accel_last_diag()` shows the controller state at the failure).  With the new driver 648 reads under camera load all succeeded.
+* Do not use `DosSleep(1)` as a poll delay: it sleeps a whole 32 ms timer tick.
 * Set `ACCEL_TRACE=file` in the environment for a step-by-step log of every register access.
 
 ## Build

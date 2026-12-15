@@ -21,7 +21,7 @@ if stream(here'\bin\I2CSEN.SYS', 'C', 'QUERY EXISTS') = '' then do
    exit 1
 end
 
-say 'DRV-I2C-i2c-sensors 0.1.0 - sensors of the Lenovo Miix 510-12ISK (accelerometer for screen rotation)'
+say 'DRV-I2C-i2c-sensors 0.1.1 - sensors of the Lenovo Miix 510-12ISK (accelerometer for screen rotation)'
 say 'The driver is for the Lenovo Miix 510-12ISK ONLY - it does not check the machine type.'
 say ''
 say 'This will'

@@ -5,7 +5,10 @@
 #include <os2.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "accel.h"
+
+static ULONG nowMsT(void) { ULONG t = 0; DosQuerySysInfo(QSV_MS_COUNT, QSV_MS_COUNT, &t, sizeof t); return t; }
 
 int main(int argc, char **argv)
 {
@@ -15,6 +18,7 @@ int main(int argc, char **argv)
     static const char *name[4] = { "0", "90", "180", "270" };
 
     int beep = 0;
+    unsigned long lastRetries = 0;
 
     if (argc > 3 && argv[3][0] == 'b') beep = 1;       /* acceltest secs ms b : a beep at the start and every 10 s (to mark positions) */
     if (argc > 1) secs = atol(argv[1]);
@@ -27,6 +31,7 @@ int main(int argc, char **argv)
         if (beep && ((i * ms) % 10000) < ms) DosBeep(1200, 250);
         if (accel_read(&x, &y, &z)) { printf("read: %s\n", accel_last_error()); break; }
         rot = accel_orientation();
+        if (accel_retries() != lastRetries) { lastRetries = accel_retries(); printf("   >>> repeated read #%lu at %lu ms: %s\n", lastRetries, (unsigned long)(nowMsT() - t0), accel_last_diag()); }
         DosQuerySysInfo(QSV_MS_COUNT, QSV_MS_COUNT, &tn, sizeof tn);
         printf("t %4ld.%ld  x %4d  y %4d  z %4d   rotation %s   (real %lu ms)\n", (i * ms) / 1000, ((i * ms) % 1000) / 100, x, y, z, rot >= 0 ? name[rot] : "?", tn - t0);
         fflush(stdout);

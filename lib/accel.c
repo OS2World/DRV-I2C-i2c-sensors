@@ -9,6 +9,7 @@
 #define INCL_DOSDEVIOCTL
 #define INCL_DOSFILEMGR
 #define INCL_DOSPROCESS
+#define INCL_DOSINFOBLOCKS
 #define INCL_DOSMISC
 #define INCL_DOSERRORS
 #include <os2.h>
@@ -108,9 +109,34 @@ static int waitDisabled(void)
     return -1;
 }
 
-/* one transaction: write the register number, restart, read n bytes */
+/* ---- one transfer: write the register number, restart, read n bytes ----
+ * The controller ends a transfer when its command queue runs empty, so all the commands of a transfer must reach it without gaps
+ * (a transfer cut short shows up as fewer bytes than asked for; it got much more frequent while the machine was busy).
+ * I2CSEN$ 0x0101 and later hands all commands over in one driver call with interrupts off (SEN_FN_WRCMDS).  With an older driver
+ * every command is one slow driver call; then the pushing runs at time-critical priority with thread switching blocked, which helps a
+ * lot but cannot stop a hardware interrupt, so a cut transfer is repeated by accel_read(). */
 static ULONG g_retries, g_lastStatus, g_lastRxflr;
 static int g_lastCode;
+static char g_diag[240];                                    /* the state of the controller at the last failed read */
+static ULONG g_savedPri;
+static unsigned g_drvver;                                   /* version of I2CSEN$ */
+
+static void pushBegin(void)
+{
+    PTIB ptib;
+    PPIB ppib;
+
+    DosGetInfoBlocks(&ptib, &ppib);
+    g_savedPri = ptib->tib_ptib2->tib2_ulpri;
+    DosEnterCritSec();
+    DosSetPriority(PRTYS_THREAD, PRTYC_TIMECRITICAL, 0, 0);
+}
+
+static void pushEnd(void)
+{
+    DosSetPriority(PRTYS_THREAD, (ULONG)((g_savedPri >> 8) & 0xFF), (LONG)(signed char)(g_savedPri & 0xFF), 0);
+    DosExitCritSec();
+}
 
 static int chipRead(int reg, int n, UCHAR *buf)
 {
@@ -122,14 +148,33 @@ static int chipRead(int reg, int n, UCHAR *buf)
     iw(IC_TAR, CHIP_ADDR);                                 /* also clears the 10-bit address mode bit */
     iw(IC_ENABLE, 1);
     (void)ir(IC_CLR_TXABRT);
-    iw(IC_DATA_CMD, (ULONG)reg);
-    for (i = 0; i < n; i++)
-        iw(IC_DATA_CMD, 0x100UL | (i == 0 ? 0x400UL : 0) | (i == n - 1 ? 0x200UL : 0));
+    if (g_drvver >= 0x0101) {                              /* all commands in one go, interrupts off */
+        ULONG cmds[12], pl, dl;
+        SEN_REQ pq;
+
+        if (n > 11) return -4;
+        cmds[0] = (ULONG)reg;
+        for (i = 0; i < n; i++) cmds[i + 1] = 0x100UL | (i == 0 ? 0x400UL : 0) | (i == n - 1 ? 0x200UL : 0);
+        pq.win = SEN_WIN_I2C0; pq.off = (USHORT)(n + 1); pq.val = 0;
+        pl = sizeof pq; dl = (ULONG)(n + 1) * 4UL;
+        if (DosDevIOCtl(hMM, SEN_CATEGORY, SEN_FN_WRCMDS, &pq, sizeof pq, &pl, cmds, dl, &dl)) return -5;
+    } else {                                               /* older driver: one call per command, as fast as possible */
+        pushBegin();
+        mmw(SEN_WIN_I2C0, IC_DATA_CMD, (ULONG)reg);
+        for (i = 0; i < n; i++)
+            mmw(SEN_WIN_I2C0, IC_DATA_CMD, 0x100UL | (i == 0 ? 0x400UL : 0) | (i == n - 1 ? 0x200UL : 0));
+        pushEnd();
+    }
     t0 = nowMs();
     for (;;) {
         if (ir(IC_RAW_INTR) & 0x40) { (void)ir(IC_CLR_TXABRT); return -2; }
         if (ir(IC_RXFLR) >= (ULONG)n) break;
-        if (nowMs() - t0 > 40UL) { g_lastStatus = ir(IC_STATUS); g_lastRxflr = ir(IC_RXFLR); return -3; }
+        if (nowMs() - t0 > 40UL) {
+            g_lastStatus = ir(IC_STATUS); g_lastRxflr = ir(IC_RXFLR);
+            sprintf(g_diag, "no data: STATUS %lX RXFLR %lu TXFLR %lu RAW %lX ABRT %lX ENABLE %lX/%lX CON %lX TAR %lX SDA_HOLD %lX n=%d",
+                    g_lastStatus, g_lastRxflr, ir(0x74), ir(IC_RAW_INTR), ir(0x80), ir(IC_ENABLE), ir(IC_ENABLE_ST), ir(IC_CON), ir(IC_TAR), ir(IC_SDA_HOLD), n);
+            return -3;
+        }
         DosSleep(0);
     }
     for (i = 0; i < n; i++) buf[i] = (UCHAR)(ir(IC_DATA_CMD) & 0xFF);
@@ -173,7 +218,8 @@ int accel_open(void)
     q.win = 0; q.off = 0; q.val = 0;
     rc = DosDevIOCtl(hMM, SEN_CATEGORY, SEN_FN_INFO, &q, sizeof q, &lp, NULL, 0, &ld);
     if (rc || q.val != SEN_MAGIC) { seterr("I2CSEN$ does not answer (rc %lu)", rc); goto fail; }
-    if (q.off < SEN_VERSION) { seterr("I2CSEN$ is too old (version 0x%04X, need 0x%04X)", q.off, SEN_VERSION); goto fail; }
+    if (q.off < 0x0100) { seterr("I2CSEN$ is too old (version 0x%04X, need 0x0100)", q.off); goto fail; }
+    g_drvver = q.off;
 
     if (cfgRd(0) != 0x9D608086UL) { seterr("00:15.0 is not the expected Serial IO I2C controller (id 0x%08lX)", cfgRd(0)); goto fail; }
     bar = cfgRd(0x10) & 0xFFFFFFF0UL;
@@ -266,3 +312,5 @@ int accel_orientation(void)
 /* statistics for diagnosis: how often a read had to be repeated, the failure code, controller STATUS / RXFLR at that moment */
 unsigned long accel_retries(void) { return g_retries; }
 int accel_last_retry(unsigned long *status, unsigned long *rxflr) { *status = g_lastStatus; *rxflr = g_lastRxflr; return g_lastCode; }
+
+const char *accel_last_diag(void) { return g_diag; }
