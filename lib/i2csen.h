@@ -6,11 +6,7 @@
  * (Skylake-LP) at boot and gives 32-bit read/write access to them through DosDevIOCtl category 0xB4.  Nothing else can be
  * reached: the addresses are compiled into the driver, and writes are limited to the offsets listed in i2csen.c.
  *
- * Which controller belongs to which driver (one owner per controller):
- *     I2C0  (PCI 00:15.0)   sensors   I2CSEN$   (accelerometer BOSC0200 at 0x18)
- *     I2C1  (PCI 00:15.1)   I2C-HID   I2CTP.SYS (touch screen at 0x0A)
- *     I2C2  (PCI 00:15.2)   cameras   I2CCAM$   (sensors OV2680 0x10 / OV5648 0x36, lens motor 0x0C)
- *     I2C3  (PCI 00:15.3)   unused so far
+ * This driver owns I2C0 (PCI 00:15.0), the sensor bus.  Other controllers belong to other drivers; one owner per controller.
  *
  *   window 0  0xE00A8000  PCI config space (ECAM) of 00:15.0, Serial IO I2C #0: Command and PM registers only
  *   window 1  0xB1743000  BAR0 of that controller (DesignWare I2C + LPSS private registers)

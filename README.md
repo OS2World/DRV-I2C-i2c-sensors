@@ -3,15 +3,6 @@
 An ArcaOS driver and a ring-3 library for the I2C **sensors** of the Lenovo Miix 510-12ISK, starting with the accelerometer for
 **screen rotation**.  License GPL-2.0-only.  Source code is included in `src\`.
 
-Sibling project: `DRV-I2C-i2c-cam` (the cameras).  The split follows the hardware, **one owner per I2C controller**:
-
-| Controller | PCI | Owner | Devices |
-|---|---|---|---|
-| I2C0 | 00:15.0 | **this project** (`I2CSEN$`) | accelerometer BOSC0200 at 0x18 |
-| I2C1 | 00:15.1 | `DRV-I2C-i2c-hid` (Paul Smedley's `I2CTP.SYS`) | touch screen at 0x0A |
-| I2C2 | 00:15.2 | `DRV-I2C-i2c-cam` (`I2CCAM$`) | cameras OV2680 0x10 / OV5648 0x36, lens motor 0x0C |
-| I2C3 | 00:15.3 | nobody yet | - |
-
 ## What it is
 
 The Miix 510 has a 3-axis accelerometer (ACPI `BOSC0200`, a Bosch BMA222E-class chip, chip ID register 0x00 = 0xF8) on I2C0, 7-bit
@@ -52,6 +43,12 @@ process should poll: open it in your driver DLL or a small daemon and share the 
 
 Measured axes: turning the tablet clockwise in 90 degree steps from natural landscape, gravity goes +X -> -Y -> -X -> +Y (about 55
 counts on the axis in the screen plane).
+
+## Which controller belongs to which driver
+
+One driver owns each I2C controller; two drivers must not drive the same one.  This project owns **I2C0** (PCI 00:15.0, the sensor
+bus).  The other controllers of the Lenovo Miix 510-12ISK belong to other drivers (the touch screen, the cameras) and are not touched
+here.
 
 ## Notes for the maintainer
 

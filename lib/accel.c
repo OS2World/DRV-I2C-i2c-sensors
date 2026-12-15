@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * accel.c - accelerometer access through the I2CSEN$ driver (see accel.h).
- * The I2C0 controller is a Synopsys DesignWare core: the same engine code as the camera library (camcap.c) for I2C2, with
- * the timing the Miix needs on controllers the firmware does not set up (SDA hold 0x1E, 400 kHz counts 0x80 / 0xA0).
+ * The I2C0 controller is a Synopsys DesignWare core, driven here with the timing the Miix needs on controllers the firmware
+ * does not set up (SDA hold 0x1E, 400 kHz counts 0x80 / 0xA0).
  * Chip registers (Bosch BMA222E / BMC150 family): 0x00 chip ID (0xF8), 0x02..0x07 X, Y, Z (LSB, MSB), read as a burst.
  */
 #define INCL_DOSDEVICES

@@ -6,8 +6,7 @@
  * This program is free software; you can redistribute it and/or modify it under the terms of version 2 of the
  * GNU General Public License as published by the Free Software Foundation.
  *
- * It is the small sibling of the camera driver I2CCAM$ (same skeleton, no DMA, no GPIO): the physical windows of the sensor
- * controller are set up once at INIT with PhysToGDTSelector and stay valid for every process.  A program does the I2C transfers
+ * The physical windows of the sensor controller are set up once at INIT with PhysToGDTSelector and stay valid for every process.  A program does the I2C transfers
  * itself through the register windows.
  *
  * SAFETY DESIGN
